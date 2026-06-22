@@ -1,0 +1,9 @@
+[project]
+name = "ai-makes-sense-ep02"
+version = "0.1.0"
+description = "AI agents explained — a zero-setup agent loop + a real Claude Agent SDK agent (web search + Google Calendar MCP). Companion to AI Makes Sense Ep2."
+requires-python = ">=3.10"
+dependencies = ["claude-agent-sdk>=0.2"]
+
+[tool.uv]
+package = false
