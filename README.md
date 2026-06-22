@@ -1,6 +1,6 @@
-# Ep2 — A tiny AI agent → a real one
+# A tiny AI agent → a real one
 
-Companion code for **"What are AI agents? — Explained simply"** on **AI Makes Sense**.
+Companion code for the **AI Makes Sense** episode *"What are AI agents? — Explained simply."*
 
 An AI agent = **a brain + tools + a loop**:
 > **THINK** → **ACT** (use a tool) → **OBSERVE** (read the result) → repeat, until done.
@@ -15,22 +15,24 @@ python3 mini_agent.py
 You'll watch it reason — THINK → ACT → OBSERVE — one step at a time.
 
 ## 2. `agent.py` — the real thing (Claude Agent SDK)
-The same loop, but the brain is **Claude** and the tools are real: built-in **web search** to find a flight, and a **Google Calendar MCP** to put it on your calendar. You give the goal; it decides the steps.
+The same loop, but the brain is **Claude** and the tools are real: built-in **web search** + a tiny **notes tool** (a little MCP server defined right in the file). It looks something up and saves it to `notes.md`. A realistic little personal research assistant.
 
-**Setup:**
-1. `uv add claude-agent-sdk` (Python 3.10+)
-2. `export ANTHROPIC_API_KEY=sk-ant-...` (from platform.claude.com)
-3. **Google Calendar MCP** (community server, needs Node): runs via `npx @cocal/google-calendar-mcp`. One-time Google OAuth — create an OAuth *Desktop* client, enable the Calendar API, save the credentials to `./gcp-oauth.keys.json`; first run opens a browser to authorize. Steps: https://github.com/nspady/google-calendar-mcp
-4. Run it:
-   ```bash
-   uv run python agent.py
-   ```
-   Watch it **THINK** (Claude reasoning) and **ACT** (real tool calls — `WebSearch`, then the calendar MCP).
+**Setup is just one key — no OAuth, no Node, no external servers:**
+```bash
+uv add claude-agent-sdk            # Python 3.10+
+export ANTHROPIC_API_KEY=sk-ant-...   # from platform.claude.com
+uv run python agent.py
+```
+Watch it **THINK** (Claude reasoning) and **ACT** (real tool calls — `WebSearch`, then `save_to_notes`), then open the `notes.md` it wrote.
 
-> `permission_mode="bypassPermissions"` auto-approves tool use — fine for a local demo you trust. Web-search flight prices are illustrative, not a booking engine.
+### Safety (worth copying)
+The agent gets a **scoped allowlist** — `allowed_tools=["WebSearch", "mcp__notes__save_to_notes"]` — so it can *only* search and save notes; nothing else runs. **Don't use `permission_mode="bypassPermissions"` in real code** — it auto-approves *every* tool (including the shell), which you almost never want.
 
 ## Make it yours
-- Change `GOAL`. Swap in other MCP servers (Gmail, Slack, your database) — that's the Episode 1 idea: **MCP = the agent's tools**.
-- **Episode 3** goes deeper on building agents with the Claude Agent SDK.
+- **Add a tool:** write a function, decorate it with `@tool`, add it to the server + the allowlist.
+- **Swap in an external MCP server** (filesystem, GitHub, your database, your calendar…) via `mcp_servers` the exact same way — that's the Episode 1 idea: **MCP = the agent's tools**.
+- **Change the `GOAL`.**
+
+**Episode 3** goes deeper on building agents with the Claude Agent SDK.
 
 MIT licensed · built by **AI Makes Sense**.

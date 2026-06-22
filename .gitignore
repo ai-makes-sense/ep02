@@ -2,3 +2,15 @@ __pycache__/
 *.pyc
 .venv/
 .DS_Store
+
+# secrets / credentials — never commit these
+.env
+*.env
+credentials.json
+gcp-oauth.keys.json
+token.json
+*.key
+*.pem
+
+# demo output
+notes.md

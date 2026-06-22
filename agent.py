@@ -1,19 +1,23 @@
-"""A REAL AI agent with the Claude Agent SDK.
+"""A REAL AI agent with the Claude Agent SDK — runs with almost no setup.
 
-Same loop as mini_agent.py (THINK -> ACT -> OBSERVE -> repeat), but now the brain is
-Claude and the tools are real: it uses built-in **web search** to find a flight, then a
-**Google Calendar MCP** server to put it on your calendar. You just give it the goal —
-it decides the steps.
+Same loop as mini_agent.py (THINK -> ACT -> OBSERVE -> repeat), but the brain is Claude
+and the tools are real:
+  - built-in WEB SEARCH to look something up
+  - a tiny NOTES tool — a little MCP server defined right here in the file — to save what it finds
 
-Setup (see README.md): an Anthropic API key + a Google Calendar MCP server (OAuth).
-Want it to run with zero setup? Start with mini_agent.py instead.
+You give it the goal; it decides the steps. The only setup is an Anthropic API key:
+no OAuth, no Node, no external servers. (Want zero setup at all? Run mini_agent.py.)
 
+    export ANTHROPIC_API_KEY=sk-ant-...
     uv run python agent.py
 """
 import asyncio
+from pathlib import Path
 
 from claude_agent_sdk import (
     query,
+    tool,
+    create_sdk_mcp_server,
     ClaudeAgentOptions,
     AssistantMessage,
     ResultMessage,
@@ -21,31 +25,37 @@ from claude_agent_sdk import (
     ToolUseBlock,
 )
 
+NOTES = Path("notes.md")
+
+
+# --- A TOOL the agent can use, defined right here (an in-process MCP server) ---
+@tool("save_to_notes", "Append one line to the user's local notes.md file.", {"text": str})
+async def save_to_notes(args):
+    line = args["text"].strip()
+    with NOTES.open("a") as f:
+        f.write(f"- {line}\n")
+    return {"content": [{"type": "text", "text": f"Saved to {NOTES}: {line}"}]}
+
+
+notes_server = create_sdk_mcp_server(name="notes", version="1.0.0", tools=[save_to_notes])
+
 GOAL = (
-    "Find an affordable flight next Friday from San Francisco (SFO) to New York (JFK). "
-    "Use web search to find current options, pick a cheap one, then add it to my Google "
-    "Calendar as an event titled 'Flight SFO -> JFK' at the departure time. "
-    "Then tell me what you scheduled."
+    "Find one solid, beginner-friendly resource for learning about AI agents. "
+    "Then save its title, its link, and a one-sentence summary to my notes."
 )
 
 options = ClaudeAgentOptions(
     model="claude-opus-4-8",
     system_prompt=(
-        "You are a concise travel assistant. Work step by step: search the web for flights, "
-        "pick a good cheap option, then create the calendar event. One short sentence per step."
+        "You are a concise personal research assistant. Work step by step: search the web, "
+        "pick one good resource, then save it with the notes tool. One short sentence per step."
     ),
-    # The agent's TOOLS: built-in web search + a Google Calendar MCP server (configured below).
-    allowed_tools=["WebSearch"],
-    mcp_servers={
-        # Community Google Calendar MCP server (Node). See README for the one-time OAuth setup.
-        "gcal": {
-            "command": "npx",
-            "args": ["-y", "@cocal/google-calendar-mcp"],
-            "env": {"GOOGLE_OAUTH_CREDENTIALS": "./gcp-oauth.keys.json"},
-        }
-    },
-    permission_mode="bypassPermissions",  # auto-approve tool use — fine for a local demo you trust
-    max_turns=12,
+    mcp_servers={"notes": notes_server},
+    # SCOPED allowlist — the agent can ONLY web-search and save notes; nothing else runs.
+    # This is the safe pattern. Never use permission_mode="bypassPermissions" in real code —
+    # it auto-approves EVERY tool (including shell), which you almost never want.
+    allowed_tools=["WebSearch", "mcp__notes__save_to_notes"],
+    max_turns=10,
 )
 
 
@@ -56,10 +66,10 @@ async def main():
             for block in message.content:
                 if isinstance(block, TextBlock) and block.text.strip():
                     print(f"THINK:   {block.text.strip()}")
-                elif isinstance(block, ToolUseBlock):          # the agent reaching for a tool
+                elif isinstance(block, ToolUseBlock):           # the agent reaching for a tool
                     print(f"ACT:     {block.name}  {block.input}")
         elif isinstance(message, ResultMessage):
-            print("\nDONE.")
+            print(f"\nDONE — check {NOTES}.")
 
 
 if __name__ == "__main__":
